@@ -165,8 +165,19 @@ section{scroll-margin-top:84px}
 .batt{display:flex;align-items:center;gap:10px;margin-top:12px;padding:0 4px;font-variant-numeric:tabular-nums;font-weight:600;font-size:.8125rem}
 .batt-bar{flex:1;height:6px;border-radius:9px;background:rgba(15,31,75,.1);overflow:hidden}
 .batt-bar i{display:block;height:100%;width:var(--lvl,82%);background:linear-gradient(90deg,var(--green),#7BD389);border-radius:9px;transition:width 1.2s var(--ease)}
-.pw-stage{position:relative;border-radius:28px;overflow:hidden;box-shadow:0 40px 80px -40px rgba(15,31,75,.5)}
-.pw-stage svg{display:block;width:100%;height:auto}
+.pw-stage{position:relative;aspect-ratio:7/6;border-radius:28px;overflow:hidden;box-shadow:0 40px 80px -40px rgba(15,31,75,.5);background:#0a1220;touch-action:pan-y;outline-offset:-3px}
+.pw-stage svg{position:absolute;inset:0;width:100%;height:100%;transition:opacity .7s}
+.pw-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .7s;cursor:grab}
+.pw-stage canvas:active{cursor:grabbing}
+.pw-stage.ready canvas{opacity:1}.pw-stage.ready svg{opacity:0;visibility:hidden;transition:opacity .7s,visibility 0s .7s}
+.pw-tag{position:absolute;left:52%;top:40%;transform:translate(-50%,calc(-100% - 8px));display:flex;align-items:center;gap:8px;padding:7px 12px 7px 9px;border-radius:99px;background:#fff;color:var(--navy);font-weight:600;font-size:.875rem;white-space:nowrap;box-shadow:0 10px 24px -10px rgba(0,0,0,.45);pointer-events:none;transition:background .4s}
+.pw-tag::after{content:"";position:absolute;left:50%;bottom:-5px;width:10px;height:10px;background:inherit;transform:translateX(-50%) rotate(45deg)}
+.pw-tag i{width:9px;height:9px;border-radius:50%;background:var(--sun);box-shadow:0 0 0 4px rgba(255,193,59,.3)}
+.is-cut .pw-tag{background:var(--sun)}
+.is-cut .pw-tag i{background:#167A42;box-shadow:0 0 0 4px rgba(22,122,66,.25);animation:beat 1.6s ease-in-out infinite}
+@keyframes beat{50%{box-shadow:0 0 0 7px rgba(22,122,66,0)}}
+.pw-hint{position:absolute;left:12px;bottom:12px;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 10px;border-radius:99px;background:rgba(10,15,30,.55);color:#fff;font-size:.8125rem;pointer-events:none;opacity:0;transition:opacity .5s}
+.pw-stage.ready .pw-hint{opacity:1}.pw-hint svg{width:16px;height:16px}
 .pw-stage .day,.pw-stage .sunb{transition:opacity 1s var(--ease),transform 1s var(--ease)}
 .pw-stage .nite{opacity:0;transition:opacity 1s var(--ease)}
 .pw-stage.is-night .day{opacity:0}.pw-stage.is-night .nite{opacity:1}
@@ -179,7 +190,7 @@ section{scroll-margin-top:84px}
 .pw-stage .fl{fill:none;stroke:var(--sun);stroke-width:4;stroke-linecap:round;stroke-dasharray:6 12;opacity:0;transition:opacity .4s;animation:flow 1.1s linear infinite;animation-play-state:paused}
 .pw-stage.vis .fl{animation-play-state:running}
 .pw-stage:not(.is-cut) .fl.g,.pw-stage:not(.is-night) .fl.s,.pw-stage.is-cut .fl.b{opacity:1}
-.talk{position:absolute;left:6%;top:34%;pointer-events:none}
+.talk{position:absolute;left:8%;top:50%;pointer-events:none;transform:translateY(-100%)}
 .talk span{display:block;padding:10px 15px;border-radius:18px 18px 18px 4px;background:#fff;color:var(--navy);font:700 .9375rem/1.2 var(--head);box-shadow:0 14px 30px -12px rgba(0,0,0,.45);transform:scale(.6) translateY(10px);transform-origin:0 100%;opacity:0;transition:transform .45s var(--spring),opacity .25s}
 .talk.show span{transform:none;opacity:1}
 @media (max-width:900px){
@@ -191,7 +202,6 @@ section{scroll-margin-top:84px}
   .pw-copy{display:contents}.pw-stage{order:2}.pw-panel{order:3}
   .seg button{min-height:36px;padding:0 12px}
   .talk span{font-size:.8125rem;padding:8px 12px}
-  .pw-stage svg{height:300px}
 }
 @media (prefers-reduced-motion:reduce){.plan .flow,.pw-stage .fl{animation:none}.plan .flow{opacity:1}}
 @keyframes nudge{0%,100%{transform:translateX(-4px)}50%{transform:translateX(4px)}}
@@ -533,7 +543,7 @@ section{scroll-margin-top:84px}
         <div class="batt"><span>Battery</span><div class="batt-bar"><i id="battBar"></i></div><span id="battPct">82%</span></div>
       </div>
     </div>
-    <div class="pw-stage is-night rv" id="pwStage" role="img" aria-label="A street at night: two neighbours' houses on NEPA and a solar home with roof panels and a battery. When NEPA is switched off, the neighbours go dark and the solar home stays lit.">
+    <div class="pw-stage is-night rv" id="pwStage" tabindex="0" role="img" aria-label="A street at night: two neighbours' houses on NEPA and a solar home with roof panels and a battery. When NEPA is switched off, the neighbours go dark and the solar home stays lit.">
       <svg viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <defs>
           <linearGradient id="skyD" x2="0" y2="1"><stop offset="0" stop-color="#8CC4EC"/><stop offset="1" stop-color="#F4E6C8"/></linearGradient>
@@ -569,7 +579,10 @@ section{scroll-margin-top:84px}
         <rect class="win nw" x="620" y="410" width="40" height="38"/><rect class="win nw" x="700" y="410" width="40" height="38"/><rect x="666" y="424" width="28" height="58" fill="#5B4636"/>
         <path d="M0 482H800" stroke="#000" stroke-opacity=".15" stroke-width="2"/>
       </svg>
+      <canvas aria-hidden="true"></canvas>
+      <div class="pw-tag" aria-hidden="true"><i></i><span id="tagTxt">Solar home</span></div>
       <div class="talk" id="talk" aria-hidden="true"><span>Ah! NEPA don take light o!</span></div>
+      <span class="pw-hint" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8l-4 4 4 4M17 8l4 4-4 4M3 12h18"/></svg>Drag to turn</span>
     </div>
   </div>
 </section>
@@ -857,7 +870,7 @@ section{scroll-margin-top:84px}
   /* ---- power section: NEPA switch + day/night ---- */
   const sw = $('#gridSw'), seg = $('.seg'), stage = $('#pwStage'), talk = $('#talk');
   const S = { night: true, grid: true };
-  let battTimer, talkTimer, lvl = 82, touched = false;
+  let battTimer, talkTimer, lvl = 82, touched = false, scene3d = null;
   const meter = (id, s, txt) => { const m = $(id); m.dataset.s = s; m.textContent = txt; };
   function setPower(next){
     const was = S.grid;
@@ -874,6 +887,8 @@ section{scroll-margin-top:84px}
     meter('#mG', S.grid ? 'on' : 'off', S.grid ? 'On' : 'Off');
     meter('#mS', S.night ? 'idle' : S.grid ? 'on' : 'use', S.night ? 'Resting' : S.grid ? 'Charging' : 'Powering');
     meter('#mB', !S.grid && S.night ? 'use' : S.night ? 'idle' : 'on', !S.grid && S.night ? 'Powering' : S.night ? 'Standing by' : 'Charging');
+    $('#tagTxt').textContent = S.grid ? 'Solar home' : 'Solar home · still on';
+    if (scene3d) scene3d.set({ day: !S.night, grid: S.grid });
     if (was && !S.grid) { talk.classList.add('show'); clearTimeout(talkTimer); talkTimer = setTimeout(() => talk.classList.remove('show'), 6000); }
     if (S.grid) talk.classList.remove('show');
     clearInterval(battTimer);
@@ -892,6 +907,16 @@ section{scroll-margin-top:84px}
     stage.classList.toggle('vis', e.isIntersecting);
     if (e.isIntersecting && !played && !touched && !RM) { played = true; setTimeout(() => { if (!touched) setPower({ grid: false }); }, 1400); }
   }, { threshold: .5 }).observe(stage);
+  // realistic 3D street, fetched only when the section is near; the drawing stays as poster and fallback
+  const soft = (() => { try { const gl = document.createElement('canvas').getContext('webgl'); if (!gl) return true;
+    const d = gl.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|software|basic render/i.test(d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : ''); } catch { return true; } })();
+  if (!soft) {
+    const near = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return; near.disconnect();
+      import('./solar3d.js').then(m => { scene3d = m.init(stage, { day: !S.night, grid: S.grid }); }).catch(() => {});
+    }, { rootMargin: '600px 0px' });
+    near.observe(stage);
+  }
 
   /* ---- reveal on view ---- */
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .18 });
