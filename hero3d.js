@@ -661,16 +661,23 @@ function tick(now){
   // speech bubble from the first visible dark neighbour next to the solar home
   if (st.grid){ talkHouse = null; talkUntil = 0; }
   else if (!talkUntil){
-    const vis = p => (tagPos.set(p.x, p.top + 1, p.z).project(camera), tagPos.z < 1 && tagPos.x > -1.25 && tagPos.x < .9 && tagPos.y > -.5 && tagPos.y < .75);
-    talkHouse = plots.filter(p => !p.solar && p.kind !== 'Apartments' && p.win.level < .3 && vis(p))
-      .sort((a, b) => Math.hypot(a.x - SOLAR_X, a.z - ZC) - Math.hypot(b.x - SOLAR_X, b.z - ZC))[0] || null;
-    if (talkHouse) talkUntil = now + 5000;
+    const vis = p => (tagPos.set(p.x, p.top + 1, p.z).project(camera), tagPos.z < 1 && tagPos.x > -1.25 && tagPos.x < (hero.clientWidth < 900 ? -.3 : .9) && tagPos.y > -.5 && tagPos.y < .75);
+    // nearest dark house to the solar home, preferring one that is on screen; never none
+    const dark = plots.filter(p => !p.solar && p.kind !== 'Apartments' && p.win.level < .3)
+      .sort((a, b) => Math.hypot(a.x - SOLAR_X, a.z - ZC) - Math.hypot(b.x - SOLAR_X, b.z - ZC));
+    // phones: the house left of the solar home on screen (+x, the camera faces the street from the road) (the bubble opens rightward from the screen edge)
+    talkHouse = (hero.clientWidth < 900 && dark.find(p => p.z > 0 && p.x === SOLAR_X + 18)) || dark.find(vis) || dark[0] || null;
+    if (talkHouse) talkUntil = now + 7000;
   }
   const talking = !!talkHouse && now < talkUntil;
   if (talking){
     tagPos.set(talkHouse.x, talkHouse.top + 1, talkHouse.z).project(camera);
-    const W = hero.clientWidth, bx = Math.min(Math.max((tagPos.x * .5 + .5) * W, 12), W - talk.offsetWidth - 12); // keep the bubble on screen
-    talk.style.transform = `translate(${bx}px, ${(-tagPos.y * .5 + .5) * hero.clientHeight}px) translate(0, -100%)`;
+    const W = hero.clientWidth, ph = W < 900;
+    // phones: fixed spot over the dark houses on the left, clear of the solar home; desktop: follow the house
+    const bx = ph ? 14 : Math.min(Math.max((tagPos.x * .5 + .5) * W, 12), W - talk.offsetWidth - 12);
+    // keep it in the band between the copy and the dock (phones), or the visible scene (desktop)
+    const H = hero.clientHeight, by = ph ? H * .6 : Math.min(Math.max((-tagPos.y * .5 + .5) * H, H * .22), H - 140);
+    talk.style.transform = `translate(${bx}px, ${by}px) translate(0, -100%)`;
     anim = true;
   }
   if (talk.classList.contains('show') !== talking) talk.classList.toggle('show', talking);

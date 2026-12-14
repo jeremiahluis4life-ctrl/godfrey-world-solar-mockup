@@ -178,6 +178,7 @@ section{scroll-margin-top:84px}
 .talk span{display:block;padding:10px 15px;border-radius:18px 18px 18px 4px;background:#fff;color:var(--navy);font:700 .9375rem/1.2 'Cabinet Grotesk',sans-serif;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.35);transform-origin:0 100%;transform:scale(.4) translateY(10px);opacity:0;transition:transform .45s var(--spring),opacity .2s}
 .talk span::after{content:"";position:absolute;left:-2px;bottom:-9px;border:10px solid transparent;border-top-color:#fff;border-left-color:#fff;border-width:10px 8px 0 0}
 .talk.show span{transform:none;opacity:1}
+.talk:not(.show){visibility:hidden;transition:visibility 0s .3s}
 @media (prefers-reduced-motion:reduce){.talk span{transition:opacity .2s}}
 .drag-hint{position:absolute;z-index:2;right:clamp(20px,4vw,48px);bottom:clamp(20px,4vh,40px);display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:99px;pointer-events:none;
   background:rgba(255,255,255,.6);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--ink);font-weight:600;font-size:var(--fs-4);transition:opacity .5s,background .8s,color .8s}
