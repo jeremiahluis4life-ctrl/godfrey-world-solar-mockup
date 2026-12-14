@@ -24,6 +24,11 @@ try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' });
 } catch (e) { hero.classList.add('no3d'); throw e; }
 let PR = Math.min(devicePixelRatio, small() ? 1.25 : 1.6); renderer.setPixelRatio(PR);
+{ // no real GPU (software rendering): draw only on change and at low resolution, or every frame costs the CPU
+  const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  const gpu = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
+  if (/swiftshader|llvmpipe|software|basic render/i.test(gpu)){ lite = true; PR = .75; renderer.setPixelRatio(PR); }
+}
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;
