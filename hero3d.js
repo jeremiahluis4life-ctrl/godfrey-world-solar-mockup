@@ -11,6 +11,12 @@ const tag = document.getElementById('solarTag'), houseTag = document.getElementB
 let talkHouse = null, talkUntil = 0; // a neighbour complains once per power cut
 const hint = document.getElementById('dragHint');
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+performance.mark('hero3d-start');
+// let the page paint and become tappable before the heavy scene build
+await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); // after first paint
+await new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 500 }) : setTimeout(r, 60));
+// lite: slower phones render only on change (no traffic, no idle drift); also switched on at runtime if frames stay slow
+let lite = matchMedia('(max-width: 900px)').matches && ((navigator.deviceMemory || 8) <= 3 || (navigator.hardwareConcurrency || 8) <= 4);
 const small = () => innerWidth < 900;
 
 let renderer;
@@ -134,6 +140,7 @@ function hipRoof(w, d, h, o = .6){
   return g;
 }
 
+await new Promise(r => setTimeout(r, 0)); // yield: keep the page responsive during the build
 /* ---------------- modern building kit ---------------- */
 const winMats = [], plots = [], cars = [];
 function shadowBlob(x, z, w, d){ put(M.ao, plane(w, d), x, .03, z); }
@@ -376,6 +383,7 @@ function broadTree(x, z, s = 1){
   shadowBlob(x, z, 8*s, 8*s);
 }
 
+await new Promise(r => setTimeout(r, 0)); // yield: keep the page responsive during the build
 /* ---------------- layout: estate road, ten compounds, apartments, city beyond ---------------- */
 put(M.grass, plane(900, 900, 1/5), 0, -.01, 0); // shortcut: one tiled lawn; fog hides the repeat in the distance
 put(M.asphalt, plane(260, 7.4, .22), 0, .06, 0);
@@ -441,6 +449,7 @@ for (let i = 0; i < poleX.length - 1; i++) for (const dz of [-.9, 0, .9]){
 [[-45, 5.9], [-27, 5.9], [27, 5.9], [45, 5.9], [-72, 5.9], [72, 5.9], [-36, -5.6], [18, -5.6], [-63, -5.6], [70, -5.6], [-33, 24], [31, 24], [-4, -24.5], [21, -24]].forEach(([x, z]) => palm(x, z));
 [[-54, 31], [-30, 32], [-9, 31], [12, 32], [35, 31], [57, 31], [-48, -31], [-24, -32], [0, -31], [26, -32], [50, -31], [-70, 18], [70, -18], [-72, -20], [72, 20], [-14, 56], [30, 57], [-34, -57], [24, -56]].forEach(([x, z]) => broadTree(x, z, .9 + rnd()*.6));
 
+await new Promise(r => setTimeout(r, 0)); // yield: keep the page responsive during the build
 // merge every bucket into one mesh per material
 const NOSHADOW = new Set([M.ao, M.asphalt, M.grass, M.pave, M.water, M.city, poolMat, M.stripe, M.drain, M.led, M.railGlass]);
 for (const [mat, geos] of buckets){
@@ -451,6 +460,7 @@ for (const [mat, geos] of buckets){
   geos.forEach(g => g.dispose());
 }
 
+await new Promise(r => setTimeout(r, 0)); // yield: keep the page responsive during the build
 /* ---------------- surroundings: a forest belt and low hills, no buildings ---------------- */
 {
   // three tree shapes, each a trunk plus a cluster of lumpy canopy masses, shaded darker underneath
@@ -492,6 +502,7 @@ for (const [mat, geos] of buckets){
   scene.add(new THREE.Mesh(hills, std({ color: '#4d6a3a', side: THREE.BackSide, roughness: 1 })));
 }
 
+await new Promise(r => setTimeout(r, 0)); // yield: keep the page responsive during the build
 /* ---------------- sky, stars, moon, lights ---------------- */
 const skyU = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, glow: { value: 0 } };
 scene.add(new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
@@ -634,24 +645,27 @@ document.fonts?.ready.then(frameCamera); // web fonts change the text height
 /* ---------------- loop: render only when something changes and the hero is visible ---------------- */
 let visible = true, last = performance.now();
 const fs = { n: 0, t: 0 }; // frame-time sampler for adaptive resolution
+let scrollingUntil = 0;
+addEventListener('scroll', () => { scrollingUntil = performance.now() + 150; }, { passive: true });
 new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible){ last = performance.now(); dirty = true; } }, { threshold: 0 }).observe(hero);
 const tagPos = new THREE.Vector3();
 function tick(now){
   requestAnimationFrame(tick);
   if (!visible || document.hidden) return;
+  if (now < scrollingUntil && !dragging){ last = now; return; } // page scroll gets the whole frame
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   let anim = apply(dt, now);
   // idle drift, inertia after a drag, intro dolly
   if (!dragging){
     if (Math.abs(cam.vaz) > 1e-4){ cam.az += cam.vaz; cam.vaz *= .92; anim = true; }
-    else if (!RM && now - lastInteract > 5000){ cam.az += dt * .035; anim = true; }
+    else if (!RM && !lite && now - lastInteract > 5000){ cam.az += dt * .035; anim = true; }
   }
   const kk = RM ? 1 : 1 - Math.exp(-dt * 2.4);
   if (Math.abs(goal.r - cam.r) > .01 || Math.abs(goal.pol - cam.pol) > .0005){ cam.r += (goal.r - cam.r) * kk; cam.pol += (goal.pol - cam.pol) * kk; anim = true; }
   if (target.distanceToSquared(focus) > 1e-4){ target.lerp(focus, RM ? 1 : kk); anim = true; }
-  if (!RM) for (const c of cars){ c.g.position.x += c.dir * c.speed * dt; if (Math.abs(c.g.position.x) > 120) c.g.position.x = -c.dir * 120; anim = true; }
+  if (!RM && !lite) for (const c of cars){ c.g.position.x += c.dir * c.speed * dt; if (Math.abs(c.g.position.x) > 120) c.g.position.x = -c.dir * 120; anim = true; }
   if (!anim && !dirty) return;
-  if (anim){ fs.t += dt; if (++fs.n === 60){ if (fs.t / 60 > 1/48 && PR > .8){ PR = Math.max(.8, PR - .2); renderer.setPixelRatio(PR); frameCamera(); } fs.n = 0; fs.t = 0; } }
+  if (anim){ fs.t += dt; if (++fs.n === 60){ if (fs.t / 60 > 1/48){ if (PR > .8){ PR = Math.max(.8, PR - .2); renderer.setPixelRatio(PR); frameCamera(); } else lite = true; } fs.n = 0; fs.t = 0; } }
   camera.position.set(target.x + cam.r * Math.sin(cam.pol) * Math.sin(cam.az), target.y + cam.r * Math.cos(cam.pol), target.z - cam.r * Math.sin(cam.pol) * Math.cos(cam.az));
   camera.lookAt(target);
   if (shadowDirty){ renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
@@ -696,4 +710,6 @@ function tick(now){
 frameCamera();
 apply(1, performance.now());
 renderer.compile(scene, camera);
+// compile shaders off the main thread where the GPU driver allows it, so the first frame doesn't freeze the page
+try { await renderer.compileAsync(scene, camera); } catch (e) {}
 requestAnimationFrame(now => { last = now; tick(now); hero.classList.add('ready'); performance.mark('hero3d-ready'); });
