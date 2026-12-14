@@ -7,16 +7,17 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const hero = document.getElementById('top');
 const canvas = document.getElementById('scene');
-const tag = document.getElementById('solarTag'), houseTag = document.getElementById('houseTag');
+const tag = document.getElementById('solarTag'), houseTag = document.getElementById('houseTag'), talk = document.getElementById('talk');
+let talkHouse = null, talkUntil = 0; // a neighbour complains once per power cut
 const hint = document.getElementById('dragHint');
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const small = () => innerWidth < 900;
 
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' });
 } catch (e) { hero.classList.add('no3d'); throw e; }
-renderer.setPixelRatio(Math.min(devicePixelRatio, small() ? 1.5 : 1.75));
+let PR = Math.min(devicePixelRatio, small() ? 1.25 : 1.6); renderer.setPixelRatio(PR);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;
@@ -366,7 +367,7 @@ function broadTree(x, z, s = 1){
   put(M.trunk, new THREE.CylinderGeometry(.2*s, .34*s, 3.4*s, 8), x, 1.7*s, z);
   const leaves = [M.leaf, M.leaf2, M.leaf3];
   for (let i = 0; i < 6; i++){
-    const g = new THREE.IcosahedronGeometry((1.3 + rnd()*.7)*s, 2), p = g.attributes.position;
+    const g = new THREE.IcosahedronGeometry((1.3 + rnd()*.7)*s, 1), p = g.attributes.position;
     for (let k = 0; k < p.count; k++){ const v = 1 + Math.sin(p.getX(k)*3.1 + i) * Math.cos(p.getZ(k)*2.7) * .14; p.setXYZ(k, p.getX(k)*v, p.getY(k)*v*.7, p.getZ(k)*v); }
     g.computeVertexNormals();
     const a = i/6 * Math.PI*2, r = i ? 1.5*s : 0;
@@ -462,7 +463,7 @@ for (const [mat, geos] of buckets){
       : [[0, 2.5, 0, 1.3], [.9, 2.2, .5, .95], [-.8, 2.3, .4, .95], [.1, 2.3, -.9, .95]];                                                  // low bushy tree
     const base = new THREE.Color(['#3f6b2a', '#4a7a33', '#56782e'][kind]);
     for (const [x, y, z, r] of blobs){
-      const g = new THREE.IcosahedronGeometry(r, 2), pa = g.attributes.position;
+      const g = new THREE.IcosahedronGeometry(r, 1), pa = g.attributes.position;
       for (let k = 0; k < pa.count; k++){ const X = pa.getX(k), Y = pa.getY(k), Z = pa.getZ(k), v = 1 + Math.sin(X*4.1 + Z*2.3) * Math.cos(Y*3.7 + X) * .16 + Math.sin(Z*6 + Y*5) * .06; pa.setXYZ(k, X*v, Y*v*.82, Z*v); }
       g.translate(x, y, z);
       paint(g, (yy) => C.copy(base).multiplyScalar(.55 + .6 * Math.min(1, Math.max(0, (yy - y + r) / (2 * r)))));
@@ -471,10 +472,10 @@ for (const [mat, geos] of buckets){
     const m = mergeGeometries(parts.map(g => g.index ? g.toNonIndexed() : g), false); m.computeVertexNormals(); return m;
   }
   function paint(g, f){ const pa = g.attributes.position, col = new Float32Array(pa.count * 3); for (let k = 0; k < pa.count; k++){ const c = f(pa.getY(k)); col.set([c.r, c.g, c.b], k * 3); } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
-  const treeMat = std({ vertexColors: true, roughness: .9 }), N = 360;
+  const treeMat = std({ vertexColors: true, roughness: .9 }), N = small() ? 200 : 320;
   const meshes = [0, 1, 2].map(k => new THREE.InstancedMesh(treeGeo(k), treeMat, N)), count = [0, 0, 0];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
-  for (let i = 0; i < 1400; i++){
+  for (let i = 0; i < (small() ? 800 : 1250); i++){
     const a = rnd() * Math.PI * 2, r = 80 + Math.pow(rnd(), .7) * 125, x = Math.sin(a) * r, z = Math.cos(a) * r;
     if (Math.abs(x) < 72 && Math.abs(z) < 64) continue;
     const k = rnd() < .5 ? 0 : rnd() < .6 ? 1 : 2; if (count[k] >= N) continue;
@@ -628,6 +629,7 @@ new ResizeObserver(frameCamera).observe(hero);
 
 /* ---------------- loop: render only when something changes and the hero is visible ---------------- */
 let visible = true, last = performance.now();
+const fs = { n: 0, t: 0 }; // frame-time sampler for adaptive resolution
 new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible){ last = performance.now(); dirty = true; } }, { threshold: 0 }).observe(hero);
 const tagPos = new THREE.Vector3();
 function tick(now){
@@ -645,6 +647,7 @@ function tick(now){
   if (target.distanceToSquared(focus) > 1e-4){ target.lerp(focus, RM ? 1 : kk); anim = true; }
   if (!RM) for (const c of cars){ c.g.position.x += c.dir * c.speed * dt; if (Math.abs(c.g.position.x) > 120) c.g.position.x = -c.dir * 120; anim = true; }
   if (!anim && !dirty) return;
+  if (anim){ fs.t += dt; if (++fs.n === 60){ if (fs.t / 60 > 1/48 && PR > .8){ PR = Math.max(.8, PR - .2); renderer.setPixelRatio(PR); frameCamera(); } fs.n = 0; fs.t = 0; } }
   camera.position.set(target.x + cam.r * Math.sin(cam.pol) * Math.sin(cam.az), target.y + cam.r * Math.cos(cam.pol), target.z - cam.r * Math.sin(cam.pol) * Math.cos(cam.az));
   camera.lookAt(target);
   if (shadowDirty){ renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
@@ -655,11 +658,27 @@ function tick(now){
   const x = (tagPos.x * .5 + .5) * hero.clientWidth, y = (-tagPos.y * .5 + .5) * hero.clientHeight;
   tag.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
   tag.classList.toggle('hidden', tagPos.z > 1);
+  // speech bubble from the first visible dark neighbour next to the solar home
+  if (st.grid){ talkHouse = null; talkUntil = 0; }
+  else if (!talkUntil){
+    const vis = p => (tagPos.set(p.x, p.top + 1, p.z).project(camera), tagPos.z < 1 && tagPos.x > -1.25 && tagPos.x < .9 && tagPos.y > -.5 && tagPos.y < .75);
+    talkHouse = plots.filter(p => !p.solar && p.kind !== 'Apartments' && p.win.level < .3 && vis(p))
+      .sort((a, b) => Math.hypot(a.x - SOLAR_X, a.z - ZC) - Math.hypot(b.x - SOLAR_X, b.z - ZC))[0] || null;
+    if (talkHouse) talkUntil = now + 5000;
+  }
+  const talking = !!talkHouse && now < talkUntil;
+  if (talking){
+    tagPos.set(talkHouse.x, talkHouse.top + 1, talkHouse.z).project(camera);
+    const W = hero.clientWidth, bx = Math.min(Math.max((tagPos.x * .5 + .5) * W, 12), W - talk.offsetWidth - 12); // keep the bubble on screen
+    talk.style.transform = `translate(${bx}px, ${(-tagPos.y * .5 + .5) * hero.clientHeight}px) translate(0, -100%)`;
+    anim = true;
+  }
+  if (talk.classList.contains('show') !== talking) talk.classList.toggle('show', talking);
   if (picked){
     tagPos.set(picked.x, picked.top + 2, picked.z).project(camera);
     houseTag.style.transform = `translate(${(tagPos.x * .5 + .5) * hero.clientWidth}px, ${(-tagPos.y * .5 + .5) * hero.clientHeight}px) translate(-50%, -100%)`;
     const on = !picked.win || picked.win.level > .5;
-    const txt = `${picked.kind} · ${on ? 'on grid' : 'no power'}`;
+    const txt = `${picked.kind} · ${on ? 'NEPA light on' : 'no light'}`;
     if (houseTag.dataset.t !== txt){ houseTag.dataset.t = txt; houseTag.lastChild.textContent = txt; houseTag.classList.toggle('dark', !on); }
   }
 }
