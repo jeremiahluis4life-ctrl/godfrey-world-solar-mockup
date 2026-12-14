@@ -262,7 +262,7 @@ section{scroll-margin-top:84px}
 .tile.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;transition:transform .8s var(--ease)}
 @media (hover:hover){.tile.photo:hover img{transform:scale(1.04)}}
 .tile.photo::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(10,20,48,.92) 0%,rgba(10,20,48,.35) 45%,rgba(10,20,48,0) 70%)}
-.tile.photo>*:not(img){position:relative;z-index:1}
+.tile.photo>*:not(img):not(picture){position:relative;z-index:1}
 .tile.photo p{color:rgba(255,255,255,.78)}
 .t-a{grid-column:span 3;grid-row:span 2}.t-b{grid-column:span 3;grid-row:span 2}
 .t-c,.t-d,.t-e{grid-column:span 2}
