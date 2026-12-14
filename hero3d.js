@@ -614,8 +614,11 @@ function pick(e){
 canvas.addEventListener('pointerup', e => { const moved = Math.hypot(e.clientX - downX, e.clientY - downY); end(); if (moved < 6) pick(e); }); canvas.addEventListener('pointercancel', end);
 canvas.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight'){ cam.vaz = (e.key === 'ArrowLeft' ? 1 : -1) * .06; lastInteract = performance.now(); dirty = true; e.preventDefault(); } });
 
+let copyBottom = 0;
 function frameCamera(){
   const w = hero.clientWidth, h = hero.clientHeight;
+  const last = hero.querySelector('.hero-copy')?.lastElementChild;
+  copyBottom = w < 900 && last ? last.getBoundingClientRect().bottom - hero.getBoundingClientRect().top : 0;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   goal.r = w < 600 ? 104 : w < 900 ? 90 : 74;
@@ -626,6 +629,7 @@ function frameCamera(){
   camera.updateProjectionMatrix(); dirty = true;
 }
 new ResizeObserver(frameCamera).observe(hero);
+document.fonts?.ready.then(frameCamera); // web fonts change the text height
 
 /* ---------------- loop: render only when something changes and the hero is visible ---------------- */
 let visible = true, last = performance.now();
@@ -655,7 +659,7 @@ function tick(now){
   dirty = false;
   // pin the label above the solar roof
   tagPos.copy(solarTop).project(camera);
-  const x = (tagPos.x * .5 + .5) * hero.clientWidth, y = (-tagPos.y * .5 + .5) * hero.clientHeight;
+  const x = (tagPos.x * .5 + .5) * hero.clientWidth, y = Math.max((-tagPos.y * .5 + .5) * hero.clientHeight, copyBottom + tag.offsetHeight + 14); // never over the hero text/buttons
   tag.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
   tag.classList.toggle('hidden', tagPos.z > 1);
   // speech bubble from the first visible dark neighbour next to the solar home
@@ -676,7 +680,7 @@ function tick(now){
     // phones: fixed spot over the dark houses on the left, clear of the solar home; desktop: follow the house
     const bx = ph ? 14 : Math.min(Math.max((tagPos.x * .5 + .5) * W, 12), W - talk.offsetWidth - 12);
     // keep it in the band between the copy and the dock (phones), or the visible scene (desktop)
-    const H = hero.clientHeight, by = ph ? H * .6 : Math.min(Math.max((-tagPos.y * .5 + .5) * H, H * .22), H - 140);
+    const H = hero.clientHeight, by = ph ? Math.min(Math.max(H * .6, y + talk.offsetHeight + 12), H - 200) : Math.min(Math.max((-tagPos.y * .5 + .5) * H, H * .22), H - 140); // phones: under the solar tag (y = its bottom)
     talk.style.transform = `translate(${bx}px, ${by}px) translate(0, -100%)`;
     anim = true;
   }
